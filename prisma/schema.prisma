@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")  // This tells Prisma Migrate to use direct
+}
+
+enum Role {
+  ADMIN
+  CO_ADMIN
+  USER
+}
+
+model User {
+  id          String  @id @default(cuid())
+  clerkId     String  @unique
+  email       String  @unique
+  username    String? @unique
+  firstName   String?
+  lastName    String?
+  imageUrl    String?
+  role        Role    @default(USER)
+  bio         String? @db.VarChar(500)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  customDomain String?  @unique 
+  links           Link[]
+  socialLinks     SocialLink[]
+  collections     Collection[]
+  profileViews    ProfileAnalytics[]
+
+  @@map("users")
+  @@index([customDomain])
+
+}
+
+model Collection {
+  id        String   @id @default(cuid())
+  name      String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  links     Link[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("collections")
+}
+
+model Link {
+  id           String  @id @default(cuid())
+  title        String
+  url          String
+  description  String? @db.VarChar(500)
+  clickCount   Int     @default(0)
+  isArchived   Boolean @default(false)
+
+  userId       String
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  collectionId String?
+  collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  analytics    LinkAnalytics[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@index([collectionId])
+  @@index([isArchived])
+  @@index([userId, isArchived])
+  @@map("links")
+}
+
+model LinkAnalytics {
+  id         String   @id @default(cuid())
+  linkId     String
+  link       Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  clickedAt  DateTime @default(now())
+  clickerIp  String   @db.VarChar(45)
+  country    String?  @db.VarChar(100)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([linkId, clickerIp, clickedAt])
+  @@index([clickedAt])
+  @@index([linkId, clickedAt])
+  @@map("link_analytics")
+}
+
+model SocialLink {
+  id       String @id @default(cuid())
+  platform String
+  url      String
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, platform])
+  @@index([userId])
+  @@map("social_links")
+}
+
+model ProfileAnalytics {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  visitedAt  DateTime @default(now())
+  visitorIp  String   @db.VarChar(45)
+  country    String?  @db.VarChar(100)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, visitorIp, visitedAt])
+  @@index([visitedAt])
+  @@index([userId, visitedAt])
+  @@map("profile_analytics")
+}
